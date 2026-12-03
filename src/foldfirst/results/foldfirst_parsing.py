@@ -162,16 +162,16 @@ def get_foldfirst_hits(
             filtered_df[["pdb_id", "chain"]] = filtered_df.apply(lambda row: get_PDBid_chain_from_target(row["target"]), axis = 1, result_type = "expand")
             # create overview of unique PDB identifiers to limit API calls
             unique_pdb_ids = filtered_df["pdb_id"].unique()
-            # handle obsolete PDB identifiers first
-            filtered_df["pdb_name"] = filtered_df.apply(
-                lambda row: "WARNING PDB entry is obsolete, no information fetched." 
-                if row["pdb_id"] in obsolete_ids 
-                else None, 
-                axis=1
-            )
-            # fetch the names and uniprot IDs for the active PDB identifiers
+             # fetch the names and uniprot IDs for the active PDB identifiers
             pdb_to_chains_and_names = fetch_pdb_data([pdb_id for pdb_id in unique_pdb_ids if pdb_id not in obsolete_ids])
-            filtered_df[["pdb_name", "uniprot_id"]] = filtered_df.apply(lambda row: get_pdb_and_chain_name_and_uniprot(pdb_to_chains_and_names, row["pdb_id"], row["chain"]), axis=1, result_type="expand")
+            filtered_df[["pdb_name", "uniprot_id"]] = filtered_df.apply(
+                lambda row: get_pdb_and_chain_name_and_uniprot(
+                    pdb_to_chains_and_names, 
+                    row["pdb_id"], row["chain"]
+                ) if row["pdb_id"] not in obsolete_ids else [
+                    "WARNING PDB entry is obsolete, no information fetched.",
+                    "no UniProt entry fetched since PDB obsolete"
+                ], axis=1, result_type="expand")
             if binary_class:
                 filtered_df["informativeness"] = filtered_df.apply(lambda row: is_uninformative(row["pdb_name"]), axis=1)
             else:

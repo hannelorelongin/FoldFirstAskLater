@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 from loguru import logger
 
+from foldfirst.results.foldfirst_classification import is_informative_tt, is_uninformative
 from foldfirst.results.foldfirst_parsing import (
     fetch_pdb_data,
     get_pdb_and_chain_name_and_uniprot,
@@ -181,11 +182,14 @@ def test_pdb_retrieval_large_batch(load_pdb_entries):
     # create overview of unique PDB identifiers to limit API calls
     unique_pdb_ids = filtered_df["pdb_id"].unique()
     # handle obsolete PDB identifiers first
-    filtered_df["pdb_name"] = filtered_df.apply(
-        lambda row: "WARNING PDB entry is obsolete, no information fetched." 
+    filtered_df[["pdb_name", "uniprot_id"]] = filtered_df.apply(
+        lambda row: [
+            "WARNING PDB entry is obsolete, no information fetched.",
+            "no UniProt entry fetched since PDB obsolete"
+        ]
         if row["pdb_id"] in obsolete_ids 
         else None, 
-        axis=1
+        axis=1, expand=True
     )
     # fetch the names and uniprot IDs for the active PDB identifiers
     pdb_to_chains_and_names = fetch_pdb_data([pdb_id for pdb_id in unique_pdb_ids if pdb_id not in obsolete_ids])
@@ -227,11 +231,14 @@ def test_pdb_retrieval_large_batch_including_invalids(load_pdb_entries, log_mess
     # create overview of unique PDB identifiers to limit API calls
     unique_pdb_ids = filtered_df["pdb_id"].unique()
     # handle obsolete PDB identifiers first
-    filtered_df["pdb_name"] = filtered_df.apply(
-        lambda row: "WARNING PDB entry is obsolete, no information fetched." 
+    filtered_df[["pdb_name", "uniprot_id"]] = filtered_df.apply(
+        lambda row: [
+            "WARNING PDB entry is obsolete, no information fetched.",
+            "no UniProt entry fetched since PDB obsolete"
+        ]
         if row["pdb_id"] in obsolete_ids 
         else None, 
-        axis=1
+        axis=1, expand=True
     )
     # fetch the names and uniprot IDs for the active PDB identifiers
     pdb_to_chains_and_names = fetch_pdb_data([pdb_id for pdb_id in unique_pdb_ids if pdb_id not in obsolete_ids])
@@ -268,3 +275,54 @@ def test_pdb_retrieval_large_batch_including_invalids(load_pdb_entries, log_mess
         # test that logs are generated for invalid targets
         expected_message = f"No information found for PDB ID {invalid_target}."
         assert expected_message in log_messages, f"Missing log message: {expected_message}"
+
+
+def test_complete_retrieval():
+    reference_df = pd.read_csv(
+            TESTS_DIR / "pdb_names_reference.tsv",
+            sep="\t",
+    )
+    filtered_df = reference_df[['target']].copy()
+    filtered_df.drop_duplicates(subset=['target'], inplace=True)
+
+    # Params
+    binary_class = True
+    uniprot = True
+
+    #### SCRIPT PIPELINE >>>>>
+    # parse PDB identifiers and chains from the target column
+    filtered_df[["pdb_id", "chain"]] = filtered_df.apply(lambda row: get_PDBid_chain_from_target(row["target"]), axis = 1, result_type = "expand")
+    # create overview of unique PDB identifiers to limit API calls
+    unique_pdb_ids = filtered_df["pdb_id"].unique()
+     # fetch the names and uniprot IDs for the active PDB identifiers
+    pdb_to_chains_and_names = fetch_pdb_data([pdb_id for pdb_id in unique_pdb_ids if pdb_id not in obsolete_ids])
+    filtered_df[["pdb_name", "uniprot_id"]] = filtered_df.apply(
+        lambda row: get_pdb_and_chain_name_and_uniprot(
+            pdb_to_chains_and_names, 
+            row["pdb_id"], row["chain"]
+        ) if row["pdb_id"] not in obsolete_ids else [
+            "WARNING PDB entry is obsolete, no information fetched.",
+            "no UniProt entry fetched since PDB obsolete"
+        ], axis=1, result_type="expand")
+    if binary_class:
+        filtered_df["informativeness"] = filtered_df.apply(lambda row: is_uninformative(row["pdb_name"]), axis=1)
+    else:
+        filtered_df["informativeness"] = filtered_df.apply(lambda row: is_informative_tt(row["pdb_name"]), axis=1)
+    # Fetch UniProt information
+    if uniprot:
+        filtered_df = filtered_df.explode("uniprot_id")
+
+     #### END OF SCRIPT PIPELINE <<<<<
+
+    compared_columns = ["target", "pdb_name", "uniprot_id"]
+    expected_df = reference_df[compared_columns].copy()
+
+    expected_df = expected_df.sort_values(
+        compared_columns, na_position="last"
+    ).reset_index(drop=True)
+    actual_df = filtered_df[compared_columns].sort_values(
+        compared_columns, na_position="last"
+    ).reset_index(drop=True)
+    pd.testing.assert_frame_equal(expected_df, actual_df, check_dtype=False)
+
+   
