@@ -17,6 +17,11 @@ def get_topcustom_hits(
     structures: bool,
     no_plddt: bool,
     proteins_flag: bool,
+    qCov: float,
+    tCov: float,
+    prob: float,
+    avg_plddt: float,
+    avg_prostt5: float,
 ) -> pd.DataFrame:
     """
     Process Foldseek output to extract top hits for custom searches
@@ -89,7 +94,10 @@ def get_topcustom_hits(
     # split the target column as this will have phrog:protein
 
     # now apply filter to eliminate any hits based on poor input, low coverage, or low probability of homology
-    filtered_df = filter_hits(foldseek_df, input_confidence_path, structures, no_plddt)
+    filtered_df = filter_hits(
+        foldseek_df = foldseek_df, input_confidence_path = input_confidence_path, structures = structures, no_plddt = no_plddt,
+        qCov = qCov, tCov = tCov, prob = prob, avg_plddt = avg_plddt, avg_prostt5 = avg_prostt5
+    )
     num_filtered_results = len(filtered_df)
     if num_filtered_results == 0:
         logger.warning(

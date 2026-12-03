@@ -13,6 +13,11 @@ def filter_hits(
     input_confidence_path: Optional[Path],
     structures: bool,
     no_plddt: bool,
+    qCov: float,
+    tCov: float,
+    prob: float,
+    avg_plddt: float,
+    avg_prostt5: float,
 ):
     """
     Filter FoldSeek hits before further processing.
@@ -32,27 +37,27 @@ def filter_hits(
     filtered_df = foldseek_df.copy()
     filtered_df = filtered_df[
         # ensure at least domain hit on one side
-        ((filtered_df["qCov"] >= 0.8) | (filtered_df["tCov"] >= 0.8)) 
+        ((filtered_df["qCov"] >= qCov) | (filtered_df["tCov"] >= tCov)) 
     ].reset_index(drop=True)
 
     # for structure-based hits, we can also filter on the probability of belonging to the same SCOPe superfamily
     if structures:
             filtered_df = filtered_df[
                 # ensure at least 50 % probability of belonging to the same SCOPe superfamily
-                (filtered_df["prob"] >= 0.5) 
+                (filtered_df["prob"] >= prob) 
             ].reset_index(drop=True)
 
     # also filter on input quality
     if structures and not no_plddt:
         filtered_df = filtered_df[
             # for structures, this means at least an average pLDDT of 50
-            (filtered_df["avg_plddt"] >= 50) 
+            (filtered_df["avg_plddt"] >= avg_plddt) 
         ].reset_index(drop=True)
     elif not structures:
         filtered_df = filtered_df[
             # for prostT5, this means at least an average prostT5 score of 30 
             # reference 'When masking residues above ProstT5 confidence of 30, performance decreased ...' (NAR article)
-            (filtered_df["avg_prostt5"] >= 30) 
+            (filtered_df["avg_prostt5"] >= avg_prostt5) 
         ].reset_index(drop=True)
 
     return filtered_df

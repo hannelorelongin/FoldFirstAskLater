@@ -48,6 +48,11 @@ def subcommand_compare(
     extra_foldseek_params: str,
     custom_db: str,
     foldseek_gpu: bool,
+    qCov: float,
+    tCov: float,
+    prob: float,
+    avg_plddt: float,
+    avg_prostt5: float,
     no_plddt: bool =  False,
     uniprot: bool = False,
     offline: bool = False,
@@ -82,10 +87,17 @@ def subcommand_compare(
         extra_foldseek_params (str): Extra foldseek search parameters
         custom_db (str): Custom foldseek database
         foldseek_gpu (bool): Use Foldseek-GPU acceleration and ungappedprefilter
+        qCov (float): Minimum query coverage threshold.
+        tCov (float): Minimum target coverage threshold.
+        prob (float): Minimum probability threshold.
+        avg_plddt (float): Minimum average pLDDT threshold.
+        avg_prostt5 (float): Minimum average ProstT5 confidence threshold.
         no_plddt (bool): Flag indicating protein structures do not have pLDDT values stored in the Bfactor field.
         uniprot (bool): Flag indicating whether to fetch UniProt information.
         offline (bool): Flag indicating whether the script is running in offline mode, not fetching any information through APIs.
+        binary_class (bool): Flag indicating whether to use binary classification.
         restart (bool): Restart from FoldSeek result tsv files
+        clustered_db (bool): Compatibility option for clustered databases; currently unused.
 
     Returns:
         bool: True if sub-databases are created successfully, False otherwise.
@@ -428,7 +440,11 @@ def subcommand_compare(
         database_name = "all_phold_structures_clustered_searchDB"
 
     filtered_topfunctions_df, weighted_bitscore_df = get_topfunctions(
-        result_tsv, database, database_name, input_confidence_path, structures, no_plddt, card_vfdb_evalue, proteins_flag
+        result_tsv=result_tsv, database=database, database_name=database_name, 
+        input_confidence_path=input_confidence_path, structures=structures,
+        qCov=qCov, tCov=tCov, prob=prob, avg_plddt=avg_plddt, avg_prostt5=avg_prostt5,
+        no_plddt=no_plddt, card_vfdb_evalue=card_vfdb_evalue, 
+        proteins_flag=proteins_flag
     )
 
     # update the CDS dictionary with the tophits
@@ -605,7 +621,12 @@ def subcommand_compare(
         result_tsv_foldfirst: Path = Path(output) / f"foldseek_results_{foldfirst_db_name}.tsv"
         # parse the FoldSeek results tsv
         hit_foldfirst_df = get_foldfirst_hits(
-                result_tsv_foldfirst, database, foldfirst_db_name, input_confidence_path, structures, no_plddt, proteins_flag, uniprot, offline, binary_class
+                result_tsv=result_tsv_foldfirst, database=database, 
+                database_name=foldfirst_db_name, input_confidence_path=input_confidence_path, 
+                structures=structures, no_plddt=no_plddt, 
+                qCov=qCov, tCov=tCov, prob=prob, avg_plddt=avg_plddt, avg_prostt5=avg_prostt5,
+                proteins_flag=proteins_flag, uniprot=uniprot, 
+                offline=offline, binary_class=binary_class
             )
         # write output
         hit_foldfirst_path: Path = Path(output) / f"{foldfirst_db_name}_database_hits.tsv"
@@ -657,7 +678,9 @@ def subcommand_compare(
         )
 
         tophit_custom_df = get_topcustom_hits(
-            result_tsv_custom, input_confidence_path, structures, no_plddt, proteins_flag
+            result_tsv = result_tsv_custom, input_confidence_path = input_confidence_path, structures = structures, 
+            no_plddt = no_plddt, proteins_flag = proteins_flag,
+            qCov = qCov, tCov = tCov, prob = prob, avg_plddt = avg_plddt, avg_prostt5 = avg_prostt5
         )
 
         #### merge

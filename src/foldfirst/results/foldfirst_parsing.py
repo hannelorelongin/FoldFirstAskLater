@@ -33,6 +33,11 @@ def get_foldfirst_hits(
     input_confidence_path: Optional[Path],
     structures: bool,
     no_plddt: bool,
+    qCov: float,
+    tCov: float,
+    prob: float,
+    avg_plddt: float,
+    avg_prostt5: float,
     proteins_flag: bool,
     uniprot: bool,
     offline: bool,
@@ -45,10 +50,18 @@ def get_foldfirst_hits(
         result_tsv (Path): Path to the Foldseek custom result TSV file.
         database (Path): Path to the database directory.
         database_name (str): Name of the database.
+        input_confidence_path (Optional[Path]): Path to the input confidence file, if available.
         structures (bool): Flag indicating whether structures have been added.
+        no_plddt (bool): Flag indicating that pLDDT values should not be used.
+        qCov (float): Minimum query coverage threshold.
+        tCov (float): Minimum target coverage threshold.
+        prob (float): Minimum Foldseek probability threshold.
+        avg_plddt (float): Minimum average pLDDT threshold.
+        avg_prostt5 (float): Minimum average ProstT5 confidence threshold.
         proteins_flag (bool): Flag indicating whether proteins are used.
         uniprot (bool): Flag indicating whether to fetch UniProt information.
         offline (bool): Flag indicating whether the script is running in offline mode, not fetching any information through APIs.
+        binary_class (bool): Flag indicating whether to use binary classification.
 
     Returns:
         pd.DataFrame: DataFrame containing the top hits extracted from the custom Foldseek output.
@@ -104,7 +117,11 @@ def get_foldfirst_hits(
         foldseek_df["cds_id"] = foldseek_df["query"].str.replace(".cif", "")
 
     # now apply filter to filter out any hits based on poor input, low coverage, or low probability of homology
-    filtered_df = filter_hits(foldseek_df, input_confidence_path, structures, no_plddt)
+    filtered_df = filter_hits(
+        foldseek_df=foldseek_df, input_confidence_path=input_confidence_path, 
+        structures=structures, no_plddt=no_plddt, qCov=qCov, tCov=tCov, 
+        prob=prob, avg_plddt=avg_plddt, avg_prostt5=avg_prostt5
+    )
     num_filtered_results = len(filtered_df)
     if num_filtered_results == 0:
         logger.warning(

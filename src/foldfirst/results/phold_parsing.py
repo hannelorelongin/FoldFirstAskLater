@@ -22,6 +22,11 @@ def get_topfunctions(
     input_confidence_path: Optional[Path],
     structures: bool,
     no_plddt: bool,
+    qCov: float,
+    tCov: float,
+    prob: float,
+    avg_plddt: float,
+    avg_prostt5: float,
     card_vfdb_evalue: float,
     proteins_flag: bool,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
@@ -34,6 +39,11 @@ def get_topfunctions(
         database_name (str): Name of the database.
         structures (bool): Flag indicating whether structures have been added.
         card_vfdb_evalue (float): E-value threshold for card and vfdb hits.
+        qCov (float): Query coverage threshold.
+        tCov (float): Target coverage threshold.
+        prob (float): Probability threshold.
+        avg_plddt (float): Average pLDDT threshold.
+        avg_prostt5 (float): Average ProSTT5 threshold.
         proteins_flag (bool): Flag indicating whether proteins are used.
 
     Returns:
@@ -143,7 +153,11 @@ def get_topfunctions(
     foldseek_df["phrog"] = foldseek_df["phrog"].astype("str")
 
     # now apply filter to filter out any hits based on poor input, low coverage, or low probability of homology
-    filtered_df = filter_hits(foldseek_df, input_confidence_path, structures, no_plddt)
+    filtered_df = filter_hits(
+        foldseek_df=foldseek_df, input_confidence_path=input_confidence_path, 
+        structures=structures, no_plddt=no_plddt, qCov=qCov, tCov=tCov, 
+        prob=prob, avg_plddt=avg_plddt, avg_prostt5=avg_prostt5
+    )
     num_filtered_results = len(filtered_df)
     if num_filtered_results == 0:
         logger.warning(
