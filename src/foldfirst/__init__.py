@@ -214,6 +214,7 @@ def compare_options(func):
         ),
         click.option(
             "--qCov",
+            "qCov",
             default=0.8,
             type=float,
             help="Minimum query coverage for FoldSeek hits",
@@ -221,6 +222,7 @@ def compare_options(func):
         ),
         click.option(
             "--tCov",
+            "tCov",
             default=0.8,
             type=float,
             help="Minimum target coverage for FoldSeek hits",
